@@ -11,7 +11,7 @@ function log(level, msg) {
 const info = (msg) => log('INFO', msg);
 const debug = (msg) => log('DEBUG', msg);
 
-const startScript = spawn('bash', ['./start.sh'], {
+const startScript = spawn('bash', ['/app/start.sh'], {
   stdio: ['pipe', 'pipe', 'pipe']
 });
 
