@@ -1,59 +1,53 @@
-const port = process.env.PORT || 3000;
-const FILE_PATH = process.env.FILE_PATH || '/tmp';
-const UUID = process.env.UUID;
-const express = require("express");
-const app = express();
-const fs = require("fs");
-const path = require("path");
+const port = process.env.PORT || process.env.SERVER_PORT || 3000;
+const http = require('http');
 const { spawn } = require('child_process');
-const ENABLE_ARGO = process.env.ENABLE_ARGO || '1';
+const DEBUG = (process.env.DEBUG || 'false') === 'true';
 
-app.get('/', (req, res) => {
-  const indexPath = path.join(__dirname, 'index.html');
-  fs.access(indexPath, fs.constants.F_OK, (err) => {
-    if (err) {
-      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('hello world');
-    } else {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      fs.createReadStream(indexPath).pipe(res);
-    }
-  });
-});
-
-app.get(`/${UUID}`, (req, res) => {
-  let subfilePath = path.join(FILE_PATH, "log.txt");
-  fs.readFile(subfilePath, (err, data) => {
-    if (err) {
-      return res.status(500).send('Error reading file');
-    }
-    res.type("txt").send(data);
-  });
-});
-
-if (ENABLE_ARGO === '1') {
-  // do nothing
-} else if (ENABLE_ARGO === '0') {
-  const { createProxyMiddleware } = require("http-proxy-middleware");
-  app.use(
-    "/",
-    createProxyMiddleware({
-      changeOrigin: true,
-      onProxyReq: function onProxyReq(proxyReq, req, res) {},
-      pathRewrite: {
-        "^/": "/"
-      },
-      target: "http://127.0.0.1:8080/",
-      ws: true
-    })
-  );
+function log(level, msg) {
+  if (!DEBUG && level === 'DEBUG') return;
+  const timestamp = new Date().toISOString().replace(/T/, ' ').replace(/\..+/, '');
+  console.log(`[${timestamp}] [${level}] ${msg}`);
 }
+const info = (msg) => log('INFO', msg);
+const debug = (msg) => log('DEBUG', msg);
 
-// run
-const startScriptPath = `/app/start.sh`;
-const childProcess = spawn(startScriptPath, [], {
-  detached: false,
-  stdio: 'inherit',
+const startScript = spawn('bash', ['./start.sh'], {
+  stdio: ['pipe', 'pipe', 'pipe']
 });
 
-app.listen(port, () => console.log(`server is listening on port ${port}!`));
+startScript.stdout.on('data', (data) => {
+  debug(`[start.sh] ${data.toString().trim()}`);
+});
+startScript.stderr.on('data', (data) => {
+  debug(`[start.sh ERROR] ${data.toString().trim()}`);
+});
+startScript.on('error', (error) => {
+  debug(`Failed to start script: ${error.message}`);
+});
+
+process.on('SIGINT', () => {
+  debug('Received SIGINT, cleaning up...');
+  startScript.kill();
+  process.exit(0);
+});
+process.on('SIGTERM', () => {
+  debug('Received SIGTERM, cleaning up...');
+  startScript.kill();
+  process.exit(0);
+});
+
+info("Starting Server...");
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(data);
+  } else {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not found');
+  }
+});
+
+server.listen(port, () => {
+  info(`server is listening on port ${port}`);
+});

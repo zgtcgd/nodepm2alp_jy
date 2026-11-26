@@ -6,11 +6,10 @@
   "repository": "",
   "author": "MY",
   "license": "MIT",
+  "private": false,
   "scripts": {
     "start": "node app.js"
   },
   "dependencies": {
-    "express": "latest",
-    "http-proxy-middleware": "latest"
   }
 }
